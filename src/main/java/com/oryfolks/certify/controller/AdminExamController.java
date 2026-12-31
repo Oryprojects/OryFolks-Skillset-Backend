@@ -623,6 +623,9 @@ public class AdminExamController {
     }
 
     private ExamPoolEvaluator.PoolEligibility evaluateAndSyncIfActive(Exam exam, String actorName) {
+        if (examPoolStatusService != null) {
+            examPoolStatusService.syncPoolSizeWithAvailableQuestions(exam);
+        }
         ExamPoolEvaluator.PoolEligibility eligibility = evaluateExamPool(exam);
         if (exam != null && exam.getStatus() == ExamStatus.ACTIVE && !eligibility.eligible()) {
             if (examPoolStatusService != null) {
