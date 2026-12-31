@@ -294,5 +294,21 @@ public class ExamPoolAutoDeactivationTest {
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertNotEquals(ExamStatus.ACTIVE, res.getBody().getData().getStatus());
     }
+
+    @Test
+    void whenAvailableQuestionsExceedPoolSize_poolSizeUpdatesToMatchAvailable() {
+        // Start with 15 active questions and poolSize = 15, then add 2 more active questions (17 total)
+        questionBank.add(buildQuestion("EASY", true));
+        questionBank.add(buildQuestion("MEDIUM", true));
+
+        ResponseEntity<ApiResponse<Map<String, Object>>> listRes = adminExamController.getExams(null, null, null);
+        assertEquals(HttpStatus.OK, listRes.getStatusCode());
+        assertEquals(17, exam.getQuestionPool());
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) listRes.getBody().getData().get("rows");
+        assertEquals(17, rows.get(0).get("questionPoolSize"));
+        assertEquals(17L, rows.get(0).get("currentQuestionCount"));
+    }
 }
 
