@@ -57,6 +57,31 @@ public class ExamPoolStatusService {
     }
 
     @Transactional
+    public boolean syncPoolSizeWithAvailableQuestions(Exam exam) {
+        if (exam == null) {
+            return false;
+        }
+        List<Question> questions = loadExamQuestions(exam.getId());
+        long activeTotal = 0;
+        for (Question q : questions) {
+            if (ExamPoolEvaluator.isQuestionActive(q)) {
+                activeTotal++;
+            }
+        }
+        int currentPoolSize = exam.getQuestionPool() != null
+                ? exam.getQuestionPool()
+                : (exam.getQuestionPoolSize() != null ? exam.getQuestionPoolSize() : 0);
+        if (activeTotal > currentPoolSize) {
+            exam.setQuestionPool((int) activeTotal);
+            if (examRepository != null) {
+                examRepository.save(exam);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Transactional
     public boolean deactivateIfIneligible(Exam exam, String actorName) {
         if (exam == null || exam.getStatus() != ExamStatus.ACTIVE) {
             return false;
@@ -102,6 +127,7 @@ public class ExamPoolStatusService {
 
         for (UUID examId : uniqueIds) {
             Exam exam = examRepository.findById(examId).orElse(null);
+            syncPoolSizeWithAvailableQuestions(exam);
             if (deactivateIfIneligible(exam, actorName)) {
                 deactivatedTitles.add(exam.getTitle() != null ? exam.getTitle() : examId.toString());
             }
@@ -116,10 +142,13 @@ public class ExamPoolStatusService {
             return;
         }
         try {
-            List<Exam> activeExams = examRepository.findByStatus(ExamStatus.ACTIVE);
-            if (activeExams != null) {
-                for (Exam exam : activeExams) {
-                    deactivateIfIneligible(exam, "System");
+            List<Exam> allExams = examRepository.findAll();
+            if (allExams != null) {
+                for (Exam exam : allExams) {
+                    syncPoolSizeWithAvailableQuestions(exam);
+                    if (exam.getStatus() == ExamStatus.ACTIVE) {
+                        deactivateIfIneligible(exam, "System");
+                    }
                 }
             }
         } catch (Exception ignored) {
